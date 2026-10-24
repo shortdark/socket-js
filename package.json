@@ -1,0 +1,47 @@
+{
+  "name": "@shortdark/socket",
+  "version": "0.4.0",
+  "description": "Plot data arrays as an SVG line or range graph, with optional dots. TypeScript port of shortdark/socket.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "parity": "npm run build && node parity/compare.mjs",
+    "samples": "npm run build && node examples/make-samples.mjs",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "svg",
+    "graph",
+    "chart",
+    "line chart",
+    "range chart"
+  ],
+  "author": "Neil Ludlow <neil@shortdark.net>",
+  "license": "LGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shortdark/socket.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.5",
+    "@xmldom/xmldom": "^0.9.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5"
+  }
+}
