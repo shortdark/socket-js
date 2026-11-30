@@ -43,5 +43,8 @@
     "@xmldom/xmldom": "^0.9.12",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
