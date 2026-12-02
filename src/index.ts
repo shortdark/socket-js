@@ -2,11 +2,9 @@
  * Socket - takes data arrays and plots them as an SVG line or range graph,
  * with optional data points represented as dots.
  *
- * TypeScript port of the PHP library shortdark/socket v0.3.10.
- * The data shape is the same as the PHP version: newest row first, each row
- * has a `date` ("YYYY-MM-DD") and numbered columns `col1`, `col2`, ...
+ * Data is newest row first; each row has a `date` ("YYYY-MM-DD") and
+ * numbered columns `col1`, `col2`, ...
  *
- * @link https://github.com/shortdark/socket/
  * @author Neil Ludlow (shortdark) <neil@shortdark.net>
  * @copyright 2022 Neil Ludlow
  * @license LGPL-3.0-or-later
@@ -20,7 +18,7 @@ export type ColumnKey = `col${number}`;
 /** A cell may be a number, a numeric string (as returned by many DB drivers), or null for a gap. */
 export type CellValue = number | string | null | undefined;
 
-/** One row of line data. Rows are ordered NEWEST FIRST, as in the PHP version. */
+/** One row of line data. Rows are ordered NEWEST FIRST. */
 export type LineRow = { date: string } & Record<ColumnKey, CellValue>;
 
 /** A dot to plot on a given date. A negative `volume` is drawn in the negative colour. */
@@ -55,11 +53,7 @@ export interface SocketOptions {
   showLegendBox?: boolean;
   /** Width of the legend box in px. Default 200. */
   legendBoxWidth?: number;
-  /**
-   * Opacity of the legend box background, 0-1. Default 1.
-   * (The PHP version intended 0.9 but, because of a bug, drew the box 2^n times,
-   * which stacked up to look solid. 1 keeps the look people are used to.)
-   */
+  /** Opacity of the legend box background, 0-1. Default 1. */
   legendOpacity?: number;
   /** Title in the legend box (upper-cased). Default 'Key'. */
   graphName?: string;
@@ -81,9 +75,6 @@ export interface SocketOptions {
   filledLines?: boolean;
   /** Axis limits at the nearest whole number instead of a multiple of 10. Default false. */
   nearestValue?: boolean;
-
-  // ---- additions over the PHP version (all default to the PHP behaviour) ----
-
   /** The SVG element id. Default 'graph'. Set it if you inline several graphs in one page. */
   id?: string;
   /** Line width in px. Default 1. */
@@ -94,7 +85,7 @@ export interface SocketOptions {
   pointColor?: string;
   /** Colour of data points with a negative volume. Default 'red'. */
   negativePointColor?: string;
-  /** Lines draw themselves in, areas and dots fade in. Respects prefers-reduced-motion. Default false. */
+  /** Pen effect: lines draw in left to right, ranges wipe in, dots appear as the pen reaches them. Respects prefers-reduced-motion. Default false. */
   animate?: boolean;
   /** Seconds for the pen to cross the whole graph when `animate` is on. Default 1.6. */
   animationDuration?: number;
@@ -156,7 +147,7 @@ const MONTHS = [
 // Small helpers
 // ---------------------------------------------------------------------------
 
-/** Format a number like PHP does when it echoes a float (14 significant digits, no float noise). */
+/** Format a number to 14 significant digits, so floating point noise doesn't reach the output. */
 function num(n: number): string {
   return String(Number(n.toPrecision(14)));
 }
@@ -164,11 +155,11 @@ function num(n: number): string {
 /** Escape text for use in XML text nodes and attribute values. */
 function esc(s: string): string {
   return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 }
 
 /** Numbers and numeric strings become numbers; everything else is a gap. */
@@ -202,12 +193,12 @@ function parseYmd(s: string): Ymd | null {
   return { y, m: mo, d };
 }
 
-/** 0 = Sunday ... 6 = Saturday (same as PHP date('w')). */
+/** 0 = Sunday ... 6 = Saturday (UTC). */
 function dayOfWeek({ y, m, d }: Ymd): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
-/** ISO-8601 week number (same as PHP date('W')). */
+/** ISO-8601 week number. */
 export function isoWeek({ y, m, d }: Ymd): number {
   const target = new Date(Date.UTC(y, m - 1, d));
   const dayNr = (target.getUTCDay() + 6) % 7; // Monday = 0
@@ -232,15 +223,15 @@ function countColumns(lines: LineRow[]): number {
 }
 
 /**
- * Works out the Y-axis limits using the same rules as the PHP version:
+ * Works out the Y-axis limits:
  *  - small positive data (max < 3): multiples of 0.2
  *  - otherwise whole numbers, widened to multiples of 10 unless `nearestValue`
  */
 function axisLimits(
-  lines: LineRow[],
-  points: PointRow[],
-  colCount: number,
-  o: Required<SocketOptions>,
+    lines: LineRow[],
+    points: PointRow[],
+    colCount: number,
+    o: Required<SocketOptions>,
 ): { min: number; max: number } {
   let lo = Infinity;
   let hi = -Infinity;
@@ -285,14 +276,14 @@ function axisLimits(
  * animation still shows the finished graph.
  */
 const animationCss = (secs: number): string =>
-  '@media (prefers-reduced-motion:no-preference){' +
-  `.sk-line{animation:sk-draw ${num(secs)}s linear both}` +
-  `.sk-area{animation:sk-wipe ${num(secs)}s linear both}` +
-  '.sk-pt{animation:sk-fade .25s ease-out both}' +
-  '@keyframes sk-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}' +
-  '@keyframes sk-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}' +
-  '@keyframes sk-fade{from{opacity:0}}' +
-  '}';
+    '@media (prefers-reduced-motion:no-preference){' +
+    `.sk-line{animation:sk-draw ${num(secs)}s linear both}` +
+    `.sk-area{animation:sk-wipe ${num(secs)}s linear both}` +
+    '.sk-pt{animation:sk-fade .25s ease-out both}' +
+    '@keyframes sk-draw{from{stroke-dasharray:1;stroke-dashoffset:1}to{stroke-dasharray:1;stroke-dashoffset:0}}' +
+    '@keyframes sk-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}' +
+    '@keyframes sk-fade{from{opacity:0}}' +
+    '}';
 
 const TOOLTIP_CSS = '.sk-hit{cursor:pointer}.sk-hit:hover{fill-opacity:.35}';
 
@@ -325,7 +316,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
   const cell = (row: LineRow, n: number): number | null => toNum(row[`col${n}` as ColumnKey]);
   const font = esc(o.fontFamily);
   const text = (x: number, y: number, size: number, body: string, extra = ''): string =>
-    `<text x="${num(x)}" y="${num(y)}" font-family="${font}" font-size="${size}px" fill="black"${extra}>${body}</text>`;
+      `<text x="${num(x)}" y="${num(y)}" font-family="${font}" font-size="${size}px" fill="black"${extra}>${body}</text>`;
   const sw = o.strokeWidth !== 1 ? ` stroke-width="${num(o.strokeWidth)}"` : '';
 
   const out: string[] = [];
@@ -333,7 +324,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
   // --- SVG root and frame -------------------------------------------------
   const label = o.graphName && o.graphName !== 'Key' ? o.graphName : 'Graph';
   out.push(
-    `<svg id="${esc(o.id)}" width="${o.widthOfSvg}px" height="${o.heightOfSvg}px" ` +
+      `<svg id="${esc(o.id)}" width="${o.widthOfSvg}px" height="${o.heightOfSvg}px" ` +
       `viewBox="0 0 ${o.widthOfSvg} ${o.heightOfSvg}" version="1.1" ` +
       `xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
       `role="img" aria-label="${esc(label)}">`,
@@ -354,7 +345,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
     out.push(`<path stroke="black" stroke-width="0.2" d="M10 ${num(y)} h ${widthG}"/>`);
   }
   if (min < 0 && max > 0) {
-    // The PHP version always draws this heavier zero line when the data crosses zero.
+    // A heavier zero line when the data crosses zero.
     out.push(`<path stroke="black" stroke-width="0.4" d="M10 ${num(endY + min * ppuY)} h ${widthG}"/>`);
   }
 
@@ -382,11 +373,11 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
       // When animating, write the path oldest-first so it is drawn from the left like a pen.
       const pts = o.animate ? [...seg.pts].reverse() : seg.pts;
       const anim = o.animate
-        ? ` class="sk-line" pathLength="1" style="animation-delay:${num((o.animationDuration * (seg.xLeft - 10)) / widthG)}s;` +
+          ? ` class="sk-line" pathLength="1" style="animation-delay:${num((o.animationDuration * (seg.xLeft - 10)) / widthG)}s;` +
           `animation-duration:${num(Math.max((o.animationDuration * (seg.xRight - seg.xLeft)) / widthG, 0.001))}s"`
-        : '';
+          : '';
       out.push(
-        `<path d="M${pts.join(' L')}"${anim} stroke-linejoin="round" stroke="${esc(color)}"${sw} fill="none"/>`,
+          `<path d="M${pts.join(' L')}"${anim} stroke-linejoin="round" stroke="${esc(color)}"${sw} fill="none"/>`,
       );
     }
   };
@@ -413,7 +404,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
       const color = esc(colorOf(n + 1));
       const anim = o.animate ? ' class="sk-area"' : '';
       out.push(
-        `<polygon points="${pts.join(' ')}"${anim} fill="${color}" stroke="${color}" opacity="${num(o.fillOpacity)}" />`,
+          `<polygon points="${pts.join(' ')}"${anim} fill="${color}" stroke="${color}" opacity="${num(o.fillOpacity)}" />`,
       );
     }
   }
@@ -436,11 +427,11 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
         const vol = toNum(p.volume);
         const color = vol !== null && vol < 0 ? o.negativePointColor : o.pointColor;
         const anim = o.animate
-          ? ` class="sk-pt" style="animation-delay:${num((o.animationDuration * (x - 10)) / widthG)}s"`
-          : '';
+            ? ` class="sk-pt" style="animation-delay:${num((o.animationDuration * (x - 10)) / widthG)}s"`
+            : '';
         const tip = o.tooltips ? `<title>${esc(String(p.date))}: ${num(v)}</title>` : '';
         out.push(
-          `<circle cx="${num(x)}" cy="${num(yAt(v))}" r="3"${anim} fill="${esc(color)}">${tip}</circle>`,
+            `<circle cx="${num(x)}" cy="${num(yAt(v))}" r="3"${anim} fill="${esc(color)}">${tip}</circle>`,
         );
       }
     }
@@ -494,7 +485,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
         const v = cell(lines[g]!, n);
         if (v === null) continue;
         out.push(
-          `<circle cx="${num(xAt(g))}" cy="${num(yAt(v))}" r="6" class="sk-hit" fill="${color}" fill-opacity="0">` +
+            `<circle cx="${num(xAt(g))}" cy="${num(yAt(v))}" r="6" class="sk-hit" fill="${color}" fill-opacity="0">` +
             `<title>${esc(String(lines[g]!.date))} - ${esc(legendOf(n))}: ${num(v)}</title></circle>`,
         );
       }
@@ -513,7 +504,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
     const vertical = 45 + 30 * entries.length;
     const w = o.legendBoxWidth;
     out.push(
-      `<path fill-opacity="${num(o.legendOpacity)}" d="M20 12 v${vertical} h${w} v-${vertical} h-${w}" fill="white"></path>`,
+        `<path fill-opacity="${num(o.legendOpacity)}" d="M20 12 v${vertical} h${w} v-${vertical} h-${w}" fill="white"></path>`,
     );
     out.push(text(50, 40, 16, esc(o.graphName.toUpperCase()), ' text-decoration="underline"'));
     entries.forEach((n, idx) => {
@@ -525,7 +516,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
         lastValue = `${o.legendPreValue}${shown}${o.legendPostValue}`;
       }
       out.push(
-        `<path d="M30 ${25 + 30 * p} L40 ${45 + 30 * p}" stroke-linejoin="round" stroke="${esc(colorOf(n))}" fill="none"/>`,
+          `<path d="M30 ${25 + 30 * p} L40 ${45 + 30 * p}" stroke-linejoin="round" stroke="${esc(colorOf(n))}" fill="none"/>`,
       );
       out.push(text(50, 40 + 30 * p, 16, esc(`${legendOf(n)} ${lastValue}`.trim())));
     });
@@ -536,7 +527,7 @@ function render(lines: LineRow[], points: PointRow[], o: Required<SocketOptions>
   if (o.brandingText !== '' && url !== '') {
     const t = esc(o.brandingText);
     out.push(
-      `<a href="${url}" xlink:href="${url}" xlink:title="${t}">` +
+        `<a href="${url}" xlink:href="${url}" xlink:title="${t}">` +
         `<text x="${num(endX - o.brandXFromRight)}" y="${num(endY - o.brandYFromBottom)}" ` +
         `font-family="${font}" font-size="16px" fill="black">${t}</text></a>`,
     );
@@ -558,7 +549,7 @@ export class Socket {
       if (!(key in DEFAULTS)) throw new TypeError(`Socket: unknown option "${key}"`);
     }
     const defined = Object.fromEntries(
-      Object.entries(options).filter(([, v]) => v !== undefined),
+        Object.entries(options).filter(([, v]) => v !== undefined),
     ) as SocketOptions;
     this.options = { ...DEFAULTS, ...defined };
   }
@@ -571,9 +562,9 @@ export class Socket {
 
 /** Shortcut: `drawSvg(lines, points, options)`. */
 export function drawSvg(
-  lines: LineRow[],
-  points: PointRow[] = [],
-  options: SocketOptions = {},
+    lines: LineRow[],
+    points: PointRow[] = [],
+    options: SocketOptions = {},
 ): string {
   return new Socket(options).drawSvg(lines, points);
 }

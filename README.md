@@ -1,10 +1,16 @@
 # @shortdark/socket
 
 Plot data arrays as an SVG line or range graph, with optional dots.
-A TypeScript port of [shortdark/socket](https://github.com/shortdark/socket/) (PHP, v0.3.10).
-No runtime dependencies. Works in Node and the browser, and returns a plain SVG string.
 
-> The package name and version are placeholders. Rename as you like in `package.json`.
+- No runtime dependencies
+- Works in Node and the browser
+- Returns a plain SVG string
+
+## Install
+
+```bash
+npm install @shortdark/socket
+```
 
 ## Usage
 
@@ -19,7 +25,7 @@ const lines = [
   // ...
 ];
 
-// Optional dots: a negative volume is drawn in the negative colour (red).
+// Optional dots: a negative volume is drawn in the negative colour (red by default).
 const points = [{ date: '2026-10-19', value: 5.0, volume: -300 }];
 
 const svg = drawSvg(lines, points, {
@@ -30,70 +36,93 @@ const svg = drawSvg(lines, points, {
 });
 ```
 
-Return it from a NestJS controller with `Content-Type: image/svg+xml`, or inline it in a page.
-Cells can be numbers or numeric strings (so `numeric` columns from Postgres drivers work as they are).
+You can serve the result with `Content-Type: image/svg+xml` or inline it in a page.
 
-There is also a class form, `new Socket(options).drawSvg(lines, points)`.
+Cells can be numbers or numeric strings, so `numeric` columns from Postgres drivers work as they are.
+`null`, `undefined` and non-numeric values leave a gap.
+
+There is also a class form:
+
+```ts
+import { Socket } from '@shortdark/socket';
+
+const graph = new Socket({ graphName: 'Temperature' });
+const svg = graph.drawSvg(lines, points);
+```
+
+### Range graphs
+
+Set `filledLines: true` to treat columns in pairs (`col1` + `col2`, `col3` + `col4`, ...) and fill the area
+between them. Each pair gets one legend entry, labelled by its second column. If there is an odd number of
+columns, the last one is drawn as a normal line.
 
 ## Options
 
-Every PHP property maps mechanically from `snake_case` to `camelCase`
-(`show_year_xaxis` becomes `showYearXaxis`), and the defaults are the same.
-Unknown option names throw, so a typo can't be silently ignored.
-
-`widthOfSvg`, `heightOfSvg`, `iterations`, `colors` (now an array), `fillOpacity`, `showWeekNumbers`,
-`showWeekLines`, `showYearXaxis`, `monthFormat`, `showLegendBox`, `legendBoxWidth`, `graphName`, `legends`,
-`showLastValueInLegend`, `legendPreValue`, `legendPostValue`, `brandingText`, `brandingUrl`,
-`brandXFromRight`, `brandYFromBottom`, `filledLines`, `nearestValue`
-
-Additions (all off or equal to the PHP behaviour by default):
+All options are optional. Unknown option names throw a `TypeError`, so a typo can't be silently ignored.
 
 | Option | Default | What it does |
 |---|---|---|
-| `id` | `'graph'` | SVG element id (set it when inlining several graphs in one page) |
-| `strokeWidth` | `1` | Line width |
+| `widthOfSvg` | `1400` | Width of the SVG in px |
+| `heightOfSvg` | `540` | Height of the SVG in px |
+| `iterations` | `10` | Number of intervals on the Y axis |
+| `colors` | 10 colours | Line colours, column 1 first. Cycles if there are more columns than colours |
+| `strokeWidth` | `1` | Line width in px |
+| `fillOpacity` | `0.5` | Opacity of filled ranges |
+| `filledLines` | `false` | Draw pairs of columns as filled ranges (see above) |
+| `nearestValue` | `false` | Axis limits at the nearest whole number instead of a multiple of 10 |
+| `showWeekLines` | `true` | Faint vertical line every Friday |
+| `showWeekNumbers` | `false` | ISO week numbers across the top (multiples of 5) |
+| `showYearXaxis` | `true` | Year under the months on the X axis |
+| `monthFormat` | `'short'` | `'none'`, `'letter'`, `'short'` or `'long'` |
+| `showLegendBox` | `true` | Show the legend box |
+| `legendBoxWidth` | `200` | Width of the legend box in px |
+| `legendOpacity` | `1` | Opacity of the legend box background |
+| `graphName` | `'Key'` | Title in the legend box (shown upper-cased), also used as the SVG's `aria-label` |
+| `legends` | `{}` | Legend text per column, e.g. `{ col1: 'Temperature' }`. Defaults to `Column N` |
+| `showLastValueInLegend` | `false` | Show the latest value after each legend entry |
+| `legendPreValue` | `''` | Text before the latest value, e.g. `'$'` |
+| `legendPostValue` | `''` | Text after the latest value, e.g. `'%'` |
+| `pointColor` | `'black'` | Colour of dots |
+| `negativePointColor` | `'red'` | Colour of dots with a negative `volume` |
 | `fontFamily` | `'sans-serif'` | Font for all text |
-| `pointColor` / `negativePointColor` | `'black'` / `'red'` | Dot colours |
-| `legendOpacity` | `1` | Legend box background opacity |
-| `animate` | `false` | Pen effect: lines are drawn left to right (oldest first), ranges wipe in from the left, dots appear as the pen reaches them. Disabled for `prefers-reduced-motion` |
+| `id` | `'graph'` | SVG element id. Set it when inlining several graphs in one page |
+| `brandingText` | `''` | Optional branding link text (needs `brandingUrl` too) |
+| `brandingUrl` | `''` | Branding link. Only `http(s)://`, `mailto:`, relative and `#fragment` links are used |
+| `brandXFromRight` | `120` | Branding position from the right edge, in px |
+| `brandYFromBottom` | `15` | Branding position from the bottom edge, in px |
+| `animate` | `false` | Pen effect: lines are drawn left to right, ranges wipe in from the left, dots appear as the pen reaches them. Turned off for users with `prefers-reduced-motion` |
 | `animationDuration` | `1.6` | Seconds for the pen to cross the whole graph |
-| `tooltips` | `false` | Hover tooltips (`<title>`) on every plotted value |
+| `tooltips` | `false` | Hover tooltips on every plotted value |
 
 `animate` and `tooltips` need the SVG inlined in the page (or opened on its own).
 Browsers don't run them inside an `<img>` tag.
 
-## Differences from the PHP version
+## Y axis
 
-The output is the same graph. A comparison against the original PHP on 19 datasets
-(`npm run parity`) matches element for element, apart from these deliberate fixes:
+The axis limits are worked out from all the line values and dots:
 
-- **Legend duplication.** The PHP legend code appended the whole graph so far to itself for each column,
-  so 4 columns produced 16 copies of the legend box. The port draws it once (and at full opacity, which is
-  what the stacked copies looked like).
-- **Axis start on small values.** For data under 3, the PHP gave axes starting at 0.1 or 1.1 in about 2% of
-  random datasets because `0.3 - 0.1` is `0.19999999999999998` in floating point. The port works in whole
-  tenths and always lands on multiples of 0.2, as the code comments describe.
-- **Odd number of columns in range mode.** The PHP emitted a broken point list for the last unpaired column.
-  The port draws it as a normal line.
-- **Last value in the legend** is shown for a value of 0 (PHP's `empty()` hid it) and the trailing space is gone.
-- **Valid standalone SVG.** The `xlink` namespace is declared (branding links broke when the SVG was opened as a
-  file), a `viewBox` is added so it can be scaled with CSS, and `role`/`aria-label` are set.
-- **Escaping.** Legend, title and branding text are XML-escaped; branding links with unsafe schemes are dropped.
-- **No crashes** on flat data (all values equal) or when the newest value is missing. Fewer than two rows throws a `RangeError`.
+- Small positive data (everything between 0 and 3) uses multiples of 0.2.
+- Otherwise the limits are whole numbers, widened to multiples of 10 unless `nearestValue` is set.
+
+## Output
+
+- A standalone, valid SVG with a `viewBox`, so it can be scaled with CSS.
+- `role="img"` and an `aria-label` are set for screen readers.
+- Legend, title and branding text are XML-escaped.
+
+## Errors
+
+`drawSvg` throws a `RangeError` if there are fewer than two rows, no `colN` columns, no numeric values,
+or `iterations` is less than 1.
 
 ## Development
 
 ```bash
 npm install
 npm test            # unit tests
-npm run parity      # compares against the original PHP (needs php on the PATH)
-node parity/axis-fuzz.mjs 600   # random datasets, axis limits only
 npm run samples     # writes example SVGs to examples/out/
 ```
 
-`parity/php-original/` holds the original PHP classes, unmodified, used only for the comparison.
-
 ## Licence
 
-The PHP library was published under the GNU Lesser General Public License; `package.json` says
-`LGPL-3.0-or-later` to match. It's your code, so change it if you'd prefer something else.
+LGPL-3.0-or-later
