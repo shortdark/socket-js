@@ -1,6 +1,6 @@
 {
   "name": "@shortdark/socket",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Plot data arrays as an SVG line or range graph, with optional dots. TypeScript port of shortdark/socket.",
   "type": "module",
   "main": "./dist/index.js",
@@ -33,7 +33,11 @@
   "license": "LGPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/shortdark/socket.git"
+    "url": "git+https://github.com/shortdark/socket-js.git"
+  },
+  "homepage": "https://github.com/shortdark/socket-js#readme",
+  "bugs": {
+    "url": "https://github.com/shortdark/socket-js/issues"
   },
   "engines": {
     "node": ">=18"
